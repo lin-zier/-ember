@@ -1,0 +1,1713 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>余温 Ember · 窑烤馕创业闯关</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='12' fill='%232B180C'/%3E%3Cpath d='M32 6 C36 20 48 24 46 38 C44 52 36 56 32 56 C28 56 20 52 18 38 C16 24 28 20 32 6 Z' fill='%23F26A2E'/%3E%3Cpath d='M32 28 C34 36 39 38 37 46 C36 52 32 52 30 50 C27 47 28 40 32 28 Z' fill='%23FFD35C'/%3E%3C/svg%3E">
+<!-- 字体：缝合像素字体 (Fusion Pixel) / Press Start 2P，均采用 SIL OFL 1.1，许可证见 fonts/ -->
+<style>
+  /* —— 本地字体（离线可用）—— */
+  @font-face {
+    font-family: 'Fusion Pixel';
+    src: url('./fonts/fusion-pixel-12px-zh-hans.woff2') format('woff2');
+    font-weight: 400;
+    font-style: normal;
+    font-display: swap;
+  }
+  @font-face {
+    font-family: 'Press Start 2P';
+    src: url('./fonts/press-start-2p.woff2') format('woff2');
+    font-weight: 400;
+    font-style: normal;
+    font-display: swap;
+  }
+
+  :root {
+    /* —— 色板 —— */
+    --ink:        #2B180C;
+    --deep:       #140C06;
+    --wood:       #4B2B17;
+    --wood-2:     #6B4528;
+    --wood-3:     #8A5A33;
+    --parch:      #F2E3BF;
+    --parch-2:    #E7D3A6;
+    --cream:      #FFF5DF;
+    --fire:       #F26A2E;
+    --fire-2:     #FF8A3D;
+    --gold:       #F7B733;
+    --gold-2:     #FFD77A;
+    --red:        #E23B3B;
+    --red-2:      #FF6A3A;
+
+    /* —— 字体 —— */
+    --font-game:  'Fusion Pixel', 'PingFang SC', 'Microsoft YaHei', sans-serif;
+    --font-pixel: 'Press Start 2P', 'Fusion Pixel', monospace;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  html, body { height: 100%; }
+
+  body {
+    min-height: 100dvh;
+    display: grid;
+    place-items: center;
+    background:
+      radial-gradient(ellipse at 50% 42%, #261608 0%, #120B05 55%, #070403 100%);
+    font-family: var(--font-game);
+    color: var(--ink);
+    overflow: hidden;
+    padding: clamp(8px, 1.2vw, 22px);
+  }
+
+  /* ==========================================================
+     舞台：16:9，内部所有尺寸用 cqw 随容器等比缩放
+     ========================================================== */
+  .stage {
+    position: relative;
+    width: min(
+      calc(100vw - clamp(16px, 2.4vw, 44px)),
+      calc((100dvh - clamp(16px, 2.4vw, 44px)) * 16 / 9),
+      1680px
+    );
+    aspect-ratio: 16 / 9;
+    container-type: inline-size;
+    overflow: hidden;
+    background: #2B3A30;
+    box-shadow:
+      0 3vw 7vw rgba(0, 0, 0, .75),
+      0 0 0 1px #000;
+    isolation: isolate;
+  }
+
+  /* ==========================================================
+     场景插画
+     ========================================================== */
+  .scene { position: absolute; inset: 0; z-index: 0; pointer-events: none; }
+
+  .scene-bg {
+    position: absolute; inset: 0;
+    background: url('./assets/ember-oven-bg.png') center center / cover no-repeat;
+  }
+
+  .scene-vignette {
+    position: absolute; inset: 0;
+    background:
+      radial-gradient(ellipse at 50% 44%, transparent 42%, rgba(10, 6, 3, .5) 100%),
+      linear-gradient(180deg, rgba(8, 5, 2, .3), transparent 16% 84%, rgba(8, 5, 2, .38));
+  }
+
+  /* ==========================================================
+     外框
+     ========================================================== */
+  .frame {
+    position: absolute; inset: 0;
+    z-index: 60;
+    pointer-events: none;
+    border: .55cqw solid #180E07;
+    box-shadow:
+      inset 0 0 0 .26cqw #6B4528,
+      inset 0 0 0 .4cqw #2A180D,
+      inset 0 0 2.4cqw rgba(0, 0, 0, .45);
+  }
+  .corner {
+    position: absolute;
+    width: 2.2cqw; height: 2.2cqw;
+    background: #23150B;
+    border: .26cqw solid #8A5A33;
+    box-shadow: inset 0 0 0 .16cqw #392314;
+  }
+  .corner.tl { top: .35cqw; left: .35cqw; }
+  .corner.tr { top: .35cqw; right: .35cqw; }
+  .corner.bl { bottom: .35cqw; left: .35cqw; }
+  .corner.br { bottom: .35cqw; right: .35cqw; }
+
+  /* ==========================================================
+     顶部状态栏
+     ========================================================== */
+  .hud {
+    position: absolute; inset: 0 0 auto 0;
+    z-index: 30;
+    height: 5.9cqw;
+    display: flex;
+    align-items: stretch;
+    background: linear-gradient(180deg, #1D120A, #140C07);
+    border-bottom: .3cqw solid #0A0503;
+    box-shadow:
+      0 .25cqw 0 rgba(0, 0, 0, .5),
+      inset 0 -1px 0 rgba(255, 205, 130, .08);
+  }
+  .hud-item {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: .55cqw;
+    padding: 0 .6cqw;
+    border-right: 1px solid rgba(255, 215, 150, .15);
+    white-space: nowrap;
+  }
+  .hud-item:last-child { border-right: none; }
+  .hud-ico {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 1.85cqw;
+    line-height: 1;
+    filter: drop-shadow(0 .14cqw 0 rgba(0, 0, 0, .45));
+  }
+  .hud-ico svg { width: 1.95cqw; height: 1.95cqw; }
+  .hud-label {
+    font-size: 1.4cqw;
+    color: #F0DFB8;
+    letter-spacing: .04em;
+  }
+  .hud-val {
+    font-size: 1.45cqw;
+    font-weight: 400;
+    color: #FFFFFF;
+    text-shadow: 0 .12cqw 0 rgba(0, 0, 0, .55);
+  }
+  .hud-item.pulse { animation: statPulse .45s ease; }
+  @keyframes statPulse {
+    40% { background: #3A2415; transform: scale(1.03); }
+  }
+
+  /* ==========================================================
+     关卡标题（仅开场显示）
+     ========================================================== */
+  .level-banner {
+    position: absolute;
+    top: 7.2cqw; left: 3.4cqw;
+    z-index: 6;
+    opacity: 0;
+    transform: translateY(-.6cqw);
+    transition: opacity .35s ease, transform .35s ease;
+    pointer-events: none;
+  }
+  .stage.is-intro .level-banner { opacity: 1; transform: none; }
+  .level-banner h1 {
+    display: flex;
+    align-items: baseline;
+    gap: 1.1cqw;
+    font-weight: 400;
+    font-size: 3.1cqw;
+    color: #F6E8C9;
+    letter-spacing: .04em;
+    text-shadow: .16cqw .16cqw 0 #24150B, 0 .34cqw 0 rgba(0, 0, 0, .35);
+  }
+  .level-banner .en {
+    font-family: var(--font-pixel);
+    font-size: 1.95cqw;
+    letter-spacing: 0;
+    padding-bottom: .2cqw;
+  }
+  .level-banner p {
+    margin-top: .55cqw;
+    font-size: 1.9cqw;
+    letter-spacing: .35em;
+    color: #F0D9A3;
+    text-shadow: .14cqw .14cqw 0 #24150B;
+  }
+
+  /* ==========================================================
+     视图容器
+     ========================================================== */
+  .view {
+    position: absolute;
+    inset: 5.9cqw 0 0 0;
+    z-index: 10;
+    display: none;
+    align-items: center;
+    justify-content: center;
+    padding: 2.2cqw 3cqw 3cqw;
+  }
+  .view.active { display: flex; }
+  .stage.is-overlay .view { visibility: hidden; }
+  .nowrap { white-space: nowrap; }
+
+  /* ==========================================================
+     开场面板
+     ========================================================== */
+  .intro-panel {
+    position: relative;
+    width: 63cqw;
+    padding: 5.4cqw 4cqw 2.4cqw;
+    border: .45cqw solid #38210F;
+    border-radius: .55cqw;
+    background:
+      radial-gradient(circle at 18% 22%, rgba(255, 252, 238, .65), transparent 42%),
+      radial-gradient(circle at 82% 78%, rgba(150, 110, 55, .14), transparent 46%),
+      linear-gradient(160deg, #F6E9C9, #ECD9AE);
+    box-shadow:
+      inset 0 0 0 .22cqw #B9854F,
+      inset 0 0 0 .34cqw #F8E9C7,
+      0 .7cqw 0 rgba(0, 0, 0, .35),
+      0 1.8cqw 3.2cqw rgba(0, 0, 0, .45);
+    animation: panelIn .5s cubic-bezier(.2, .9, .3, 1.15) both;
+  }
+  @keyframes panelIn {
+    from { opacity: 0; transform: translateY(1.6cqw) scale(.97); }
+    to   { opacity: 1; transform: none; }
+  }
+
+  .plaque {
+    position: absolute;
+    top: -3.1cqw; left: 50%;
+    transform: translateX(-50%);
+    width: 29cqw; height: 5.8cqw;
+    display: grid;
+    place-items: center;
+    background: linear-gradient(180deg, #5A3720, #3A2111);
+    border: .32cqw solid #241207;
+    border-radius: .45cqw;
+    box-shadow:
+      inset 0 0 0 .18cqw #A87845,
+      inset 0 .2cqw 0 rgba(255, 225, 170, .18),
+      0 .35cqw 0 rgba(0, 0, 0, .35);
+    font-size: 2.7cqw;
+    letter-spacing: .18em;
+    color: #FFE6AD;
+    text-shadow: 0 .16cqw 0 rgba(0, 0, 0, .55);
+  }
+  .plaque::before, .plaque::after {
+    content: "";
+    position: absolute;
+    top: 50%;
+    width: .85cqw; height: .85cqw;
+    background: #FFD77A;
+    border-radius: 2px;
+    transform: translateY(-50%) rotate(45deg);
+    opacity: .75;
+  }
+  .plaque::before { left: 1.2cqw; }
+  .plaque::after { right: 1.2cqw; }
+
+  .intro-body {
+    display: flex;
+    align-items: center;
+    gap: 3cqw;
+  }
+  .intro-art {
+    position: relative;
+    flex: 0 0 auto;
+    width: 11cqw;
+    display: grid;
+    place-items: center;
+  }
+  .intro-spirit {
+    width: 9.8cqw;
+    filter: drop-shadow(0 1cqw 1.2cqw rgba(90, 50, 20, .25));
+    animation: floaty 4.2s ease-in-out infinite;
+  }
+  .mini-flame {
+    position: absolute;
+    top: -1.4cqw; right: -.8cqw;
+    width: 3.4cqw;
+    filter: drop-shadow(0 0 1.2cqw rgba(255, 150, 50, .7));
+    animation: bob 3s ease-in-out infinite;
+  }
+  .intro-copy {
+    flex: 1;
+    font-size: 1.7cqw;
+    line-height: 1.85;
+    color: #3B2411;
+  }
+  .intro-copy p + p { margin-top: .85cqw; }
+  .intro-copy .en {
+    font-family: var(--font-pixel);
+    font-size: 1.12cqw;
+    color: #7A4A1F;
+  }
+  .intro-actions {
+    display: flex;
+    justify-content: flex-end;
+    margin-top: 1.5cqw;
+  }
+
+  /* ==========================================================
+     按钮
+     ========================================================== */
+  .btn {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: .5cqw;
+    padding: 1.05cqw 2.9cqw .95cqw;
+    font-family: var(--font-game);
+    font-size: 2cqw;
+    letter-spacing: .14em;
+    color: #FFF6DF;
+    border: .28cqw solid #2A1508;
+    border-radius: .55cqw;
+    background: linear-gradient(180deg, #FFAB49, #F2762C 45%, #D9551F);
+    box-shadow:
+      inset 0 .18cqw 0 rgba(255, 235, 190, .55),
+      inset 0 -.25cqw 0 rgba(120, 40, 10, .35),
+      0 .35cqw 0 #411C0B,
+      0 .5cqw .9cqw rgba(0, 0, 0, .25);
+    text-shadow: 0 .14cqw 0 rgba(100, 35, 10, .55);
+    cursor: pointer;
+    transition: transform .08s ease, filter .15s ease, box-shadow .08s ease;
+  }
+  .btn:hover { filter: brightness(1.08) saturate(1.05); transform: translateY(-.12cqw); }
+  .btn:active {
+    transform: translateY(.28cqw);
+    box-shadow:
+      inset 0 .18cqw 0 rgba(255, 235, 190, .4),
+      inset 0 -.15cqw 0 rgba(120, 40, 10, .35),
+      0 .1cqw 0 #411C0B;
+  }
+  .btn:focus-visible { outline: .28cqw solid #FFE6A4; outline-offset: .28cqw; }
+  .btn.gold {
+    color: #4A2A08;
+    background: linear-gradient(180deg, #FFE08A, #F7B733 45%, #D98F16);
+    border-color: #3A2109;
+    text-shadow: 0 .12cqw 0 rgba(255, 240, 190, .5);
+    box-shadow:
+      inset 0 .18cqw 0 rgba(255, 250, 220, .7),
+      inset 0 -.25cqw 0 rgba(150, 90, 10, .35),
+      0 .35cqw 0 #4A2A08,
+      0 .5cqw .9cqw rgba(0, 0, 0, .25);
+  }
+  .btn.wood {
+    background: linear-gradient(180deg, #A9693A, #7D4522 55%, #5E3117);
+  }
+
+  /* ==========================================================
+     任务面板
+     ========================================================== */
+  .task-panel {
+    width: 75.5cqw;
+    display: flex;
+    flex-direction: column;
+    border: .45cqw solid #2D1A0C;
+    border-radius: .6cqw;
+    overflow: hidden;
+    box-shadow:
+      inset 0 0 0 .2cqw #8A5A33,
+      0 .8cqw 0 rgba(0, 0, 0, .35),
+      0 2cqw 3.6cqw rgba(0, 0, 0, .5);
+    animation: panelIn .45s cubic-bezier(.2, .9, .3, 1.15) both;
+  }
+  .task-head {
+    position: relative;
+    padding: 1.55cqw 3cqw 1.4cqw;
+    text-align: center;
+    background: linear-gradient(180deg, #3F2514, #2A160A);
+    border-bottom: .22cqw solid #1A0D05;
+  }
+  .task-head::before {
+    content: "";
+    position: absolute; inset: .35cqw;
+    border: 1px solid rgba(255, 210, 140, .14);
+    pointer-events: none;
+  }
+  .task-head h2 {
+    font-weight: 400;
+    font-size: 2.95cqw;
+    letter-spacing: .08em;
+    color: #FFF0CF;
+    text-shadow: 0 .2cqw 0 rgba(0, 0, 0, .55);
+  }
+  .task-head p {
+    margin-top: .3cqw;
+    font-size: 1.45cqw;
+    letter-spacing: .12em;
+    color: #D8B985;
+  }
+  .task-body {
+    padding: 2.3cqw 2.7cqw 2.6cqw;
+    background:
+      radial-gradient(circle at 12% 8%, rgba(255, 252, 238, .6), transparent 38%),
+      linear-gradient(160deg, #F5E8C8, #EAD7AB);
+  }
+  .options {
+    display: flex;
+    flex-direction: column;
+    gap: 1.6cqw;
+  }
+
+  .option {
+    display: flex;
+    align-items: center;
+    gap: 2cqw;
+    width: 100%;
+    text-align: left;
+    padding: 1.45cqw 1.7cqw;
+    font-family: var(--font-game);
+    background: linear-gradient(180deg, #FBF3DF, #F2E6C8);
+    border: .22cqw solid #D6C194;
+    border-radius: .7cqw;
+    box-shadow:
+      inset 0 .15cqw 0 #FFFAF0,
+      inset 0 -.2cqw 0 rgba(150, 115, 65, .12),
+      0 .28cqw 0 rgba(110, 80, 40, .16);
+    cursor: pointer;
+    transition: transform .1s ease, box-shadow .15s ease, border-color .15s ease, background .15s ease;
+  }
+  .option:hover, .option:focus-visible {
+    transform: translateY(-.22cqw);
+    background: linear-gradient(180deg, #FFFCF0, #F7ECD2);
+    border-color: #E2B45C;
+    box-shadow:
+      inset 0 .15cqw 0 #FFFDF6,
+      0 .28cqw 0 rgba(170, 110, 30, .2),
+      0 0 2cqw rgba(255, 190, 90, .35);
+    outline: none;
+  }
+  .option:focus-visible { outline: .22cqw solid #C8862A; outline-offset: .18cqw; }
+  .option:active { transform: translateY(.04cqw); }
+
+  .opt-icon {
+    flex: 0 0 auto;
+    width: 5.7cqw; height: 5.7cqw;
+    display: grid;
+    place-items: center;
+    background: linear-gradient(180deg, #F7ECD6, #E9D9B6);
+    border: .2cqw solid #CEB98D;
+    border-radius: .65cqw;
+    box-shadow:
+      inset 0 0 0 .14cqw #FFF8E8,
+      inset 0 -.25cqw 0 rgba(150, 110, 60, .12);
+  }
+  .opt-icon svg {
+    width: 4.2cqw; height: 4.2cqw;
+    filter: drop-shadow(0 .12cqw 0 rgba(80, 45, 15, .15));
+  }
+  .opt-body { flex: 1; min-width: 0; }
+  .opt-label {
+    display: block;
+    font-size: 2.05cqw;
+    line-height: 1.25;
+    color: #2B180C;
+  }
+  .opt-label b {
+    font-weight: 400;
+    margin-right: .35em;
+    color: #B0511F;
+  }
+  .opt-desc {
+    display: block;
+    margin-top: .4cqw;
+    font-size: 1.45cqw;
+    line-height: 1.55;
+    color: #6B4A2A;
+  }
+
+  .flame-badge {
+    position: relative;
+    flex: 0 0 auto;
+    width: 4.3cqw; height: 4.3cqw;
+    display: grid;
+    place-items: center;
+    border: .22cqw solid #B07A28;
+    border-radius: .55cqw;
+    background: radial-gradient(circle at 50% 38%, #FFE9A8, #F0B23F 65%, #D98F1C);
+    box-shadow:
+      inset 0 0 0 .16cqw #FFEEC0,
+      0 0 1.1cqw rgba(255, 185, 70, .55);
+    animation: badgeGlow 2.8s ease-in-out infinite;
+  }
+  .flame-badge svg { width: 2.45cqw; height: 2.45cqw; }
+  .flame-badge::before {
+    content: "";
+    position: absolute;
+    top: 50%; left: 50%;
+    width: .42cqw; height: .42cqw;
+    margin: -.21cqw 0 0 -.21cqw;
+    border-radius: 50%;
+    background: transparent;
+    box-shadow:
+      0 -2.56cqw 0 #D98A12,
+      0 2.56cqw 0 #D98A12,
+      -2.56cqw 0 0 #D98A12,
+      2.56cqw 0 0 #D98A12,
+      -1.92cqw -1.92cqw 0 #D98A12,
+      1.92cqw -1.92cqw 0 #D98A12,
+      -1.92cqw 1.92cqw 0 #D98A12,
+      1.92cqw 1.92cqw 0 #D98A12;
+    opacity: .95;
+    pointer-events: none;
+  }
+  @keyframes badgeGlow {
+    0%, 100% { filter: brightness(1); }
+    50%      { filter: brightness(1.12); }
+  }
+
+  /* ==========================================================
+     弹窗通用
+     ========================================================== */
+  .overlay {
+    position: absolute;
+    inset: 5.9cqw 0 0 0;
+    z-index: 20;
+    display: none;
+    align-items: center;
+    justify-content: center;
+    padding: 3cqw 4cqw;
+  }
+  .overlay.open { display: flex; animation: fadeIn .25s ease both; }
+  @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+
+  .overlay.fail {
+    align-items: flex-start;
+    padding-top: 2.6cqw;
+    background:
+      radial-gradient(ellipse at 50% 46%, rgba(120, 25, 8, .16), rgba(16, 7, 3, .6) 78%),
+      radial-gradient(ellipse at 50% 120%, rgba(255, 70, 25, .18), transparent 62%);
+  }
+  .overlay.success {
+    background:
+      radial-gradient(ellipse at 50% 46%, rgba(255, 210, 130, .06), rgba(12, 6, 3, .3) 82%),
+      radial-gradient(ellipse at 50% 120%, rgba(255, 160, 60, .1), transparent 60%);
+  }
+
+  /* —— 失败 —— */
+  .fail-wrap {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 1.6cqw;
+    width: 100%;
+  }
+  .fail-title {
+    font-weight: 400;
+    font-size: 5.5cqw;
+    letter-spacing: .14em;
+    color: #FFD568;
+    text-shadow:
+      0 .22cqw 0 #8A2A10,
+      0 .42cqw 0 rgba(0, 0, 0, .5),
+      0 0 2.4cqw rgba(255, 100, 40, .65);
+  }
+  .fail-panel {
+    position: relative;
+    width: 76cqw;
+    padding: 3.2cqw 4cqw 2.3cqw;
+    border: .4cqw solid #6E2A16;
+    border-radius: .7cqw;
+    background:
+      radial-gradient(ellipse at 50% 0%, rgba(255, 110, 60, .18), transparent 60%),
+      linear-gradient(180deg, #571B10, #360F08);
+    box-shadow:
+      inset 0 0 0 .18cqw rgba(255, 150, 100, .2),
+      inset 0 0 3cqw rgba(255, 70, 30, .16),
+      0 0 0 .22cqw #FF5A33,
+      0 0 3.2cqw .5cqw rgba(255, 60, 20, .45),
+      0 .7cqw 0 rgba(0, 0, 0, .4);
+    animation: popIn .32s cubic-bezier(.34, 1.5, .64, 1) both;
+  }
+  @keyframes popIn {
+    from { opacity: 0; transform: scale(.9); }
+    to   { opacity: 1; transform: none; }
+  }
+  .fail-row {
+    display: flex;
+    align-items: center;
+    gap: 2.4cqw;
+  }
+  .warn-medal {
+    flex: 0 0 auto;
+    width: 7cqw; height: 7cqw;
+    display: grid;
+    place-items: center;
+    border-radius: 50%;
+    background: radial-gradient(circle at 50% 40%, #55190D, #2A0A05);
+    border: .3cqw solid #FF7A3D;
+    box-shadow:
+      0 0 1.6cqw rgba(255, 100, 50, .55),
+      inset 0 0 1cqw rgba(255, 100, 50, .28);
+  }
+  .warn-medal svg {
+    width: 4.4cqw; height: 4.4cqw;
+    filter: drop-shadow(0 0 .6cqw rgba(255, 120, 50, .7));
+  }
+  .burnt {
+    flex: 0 0 auto;
+    width: 5.4cqw; height: 5.4cqw;
+    display: grid;
+    place-items: center;
+  }
+  .burnt svg { width: 100%; height: 100%; overflow: visible; }
+  .fail-text {
+    flex: 1;
+    font-size: 1.78cqw;
+    line-height: 1.72;
+    color: #FFE1C8;
+    text-shadow: 0 .12cqw 0 rgba(0, 0, 0, .5);
+  }
+  .fail-chip {
+    display: flex;
+    align-items: center;
+    gap: .5cqw;
+    width: max-content;
+    margin: 1.9cqw auto 0;
+    padding: .35cqw 1.9cqw .25cqw;
+    font-size: 1.95cqw;
+    color: #FFC7AD;
+    background: #3A0D06;
+    border: .22cqw solid #FF5A3A;
+    border-radius: 2cqw;
+    box-shadow:
+      0 0 1.2cqw rgba(255, 80, 40, .4),
+      inset 0 0 1cqw rgba(255, 80, 40, .2);
+  }
+  .btn-reselect {
+    position: absolute;
+    right: 3.2cqw; bottom: 2.6cqw;
+    z-index: 2;
+  }
+
+  /* —— 成功 —— */
+  .success-panel {
+    width: 76cqw;
+    overflow: hidden;
+    border: .45cqw solid #2D1A0C;
+    border-radius: .7cqw;
+    background: linear-gradient(160deg, #F6E9C9, #ECD9AE);
+    box-shadow:
+      inset 0 0 0 .2cqw #B9854F,
+      0 0 0 .18cqw #FFCF6A,
+      0 0 3.4cqw .4cqw rgba(255, 190, 80, .38),
+      0 .8cqw 0 rgba(0, 0, 0, .35);
+    animation: panelIn .42s cubic-bezier(.2, .9, .3, 1.15) both;
+  }
+  .success-head {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: .9cqw;
+    padding: 1.05cqw 3cqw .95cqw;
+    font-size: 2.35cqw;
+    letter-spacing: .12em;
+    color: #FFE6AD;
+    background: linear-gradient(180deg, #4B2C17, #2C170A);
+    border-bottom: .22cqw solid #1A0D05;
+    text-shadow: 0 .16cqw 0 rgba(0, 0, 0, .5);
+  }
+  .success-head .head-ico {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .success-head .head-ico svg { width: 2cqw; height: 2cqw; }
+  .success-head .head-ico.flame svg {
+    width: 2.1cqw; height: 2.1cqw;
+    filter: drop-shadow(0 0 .5cqw rgba(255, 150, 60, .7));
+  }
+
+  .success-body {
+    display: flex;
+    align-items: center;
+    gap: 3cqw;
+    padding: 2.6cqw 3.6cqw 2.4cqw;
+  }
+  .success-art {
+    position: relative;
+    flex: 0 0 auto;
+    width: 19cqw;
+    display: grid;
+    place-items: center;
+  }
+  .success-art::before {
+    content: "";
+    position: absolute;
+    width: 21cqw; height: 21cqw;
+    border-radius: 50%;
+    background: radial-gradient(circle, rgba(255, 215, 120, .5), transparent 64%);
+  }
+  .success-art .spirit {
+    position: relative;
+    width: 16.5cqw;
+    animation: gentleFloat 4s ease-in-out infinite;
+    filter: drop-shadow(0 1cqw 1.2cqw rgba(120, 60, 10, .22));
+  }
+  .sparkle {
+    position: absolute;
+    width: 2.1cqw; height: 2.1cqw;
+    color: #FFC93E;
+    animation: twinkle 2.2s ease-in-out infinite;
+    z-index: 1;
+  }
+  .sparkle svg { width: 100%; height: 100%; }
+  .sparkle.s1 { top: 7%; left: 0; }
+  .sparkle.s2 { top: 0; right: 6%; width: 1.5cqw; height: 1.5cqw; animation-delay: .5s; }
+  .sparkle.s3 { bottom: 16%; left: -3%; width: 1.6cqw; height: 1.6cqw; animation-delay: 1s; }
+  .sparkle.s4 { bottom: 4%; right: 2%; width: 1.3cqw; height: 1.3cqw; animation-delay: 1.5s; }
+  @keyframes twinkle {
+    0%, 100% { opacity: .35; transform: scale(.8) rotate(0); }
+    50%      { opacity: 1; transform: scale(1.12) rotate(18deg); }
+  }
+
+  .success-copy { flex: 1; min-width: 0; }
+  .perfect {
+    font-weight: 400;
+    font-size: 4.4cqw;
+    line-height: 1;
+    letter-spacing: .1em;
+    color: #F0A81E;
+    text-shadow:
+      0 .18cqw 0 #7A420C,
+      0 .32cqw 0 rgba(0, 0, 0, .18),
+      0 0 1.6cqw rgba(255, 200, 90, .5);
+  }
+  .squiggle {
+    display: block;
+    width: 21cqw; height: 1.1cqw;
+    margin: .8cqw 0 1cqw;
+    color: #C98A2A;
+  }
+  .success-line {
+    font-size: 1.75cqw;
+    line-height: 1.7;
+    color: #4A2C14;
+  }
+  .reward {
+    display: flex;
+    align-items: center;
+    gap: .55cqw;
+    margin-top: 1.2cqw;
+    font-size: 3.3cqw;
+    color: #E29412;
+    text-shadow:
+      0 .16cqw 0 #7A420C,
+      0 0 1.2cqw rgba(255, 190, 70, .45);
+  }
+  .reward svg { width: 2.7cqw; height: 2.7cqw; }
+  .success-actions {
+    display: flex;
+    justify-content: flex-end;
+    margin-top: 1.1cqw;
+  }
+
+  /* ==========================================================
+     结算 / Game Over
+     ========================================================== */
+  .result-panel {
+    width: 64cqw;
+    overflow: hidden;
+    border: .45cqw solid #2D1A0C;
+    border-radius: .7cqw;
+    background: linear-gradient(160deg, #F6E9C9, #ECD9AE);
+    box-shadow:
+      inset 0 0 0 .2cqw #B9854F,
+      0 .8cqw 0 rgba(0, 0, 0, .35),
+      0 2cqw 3.6cqw rgba(0, 0, 0, .5);
+    animation: panelIn .45s cubic-bezier(.2, .9, .3, 1.15) both;
+  }
+  .result-head {
+    padding: 1.05cqw 3cqw;
+    text-align: center;
+    font-size: 2.4cqw;
+    letter-spacing: .14em;
+    color: #FFE6AD;
+    background: linear-gradient(180deg, #4B2C17, #2C170A);
+    border-bottom: .22cqw solid #1A0D05;
+    text-shadow: 0 .16cqw 0 rgba(0, 0, 0, .5);
+  }
+  .result-body {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+    padding: 2.4cqw 3.4cqw 2.6cqw;
+  }
+  .result-body .spirit { width: 12.5cqw; }
+  .result-title {
+    margin-top: .8cqw;
+    font-weight: 400;
+    font-size: 3.2cqw;
+    color: #B9770A;
+    letter-spacing: .08em;
+    text-shadow: 0 .16cqw 0 rgba(0, 0, 0, .14);
+  }
+  .result-note {
+    margin-top: .8cqw;
+    max-width: 50cqw;
+    font-size: 1.55cqw;
+    line-height: 1.7;
+    color: #4A2C14;
+  }
+  .stats-row {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 1.2cqw;
+    margin-top: 1.6cqw;
+  }
+  .stat-chip {
+    min-width: 9.5cqw;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: .2cqw;
+    padding: .6cqw 1.4cqw .5cqw;
+    font-size: 1.2cqw;
+    color: #7A5430;
+    background: linear-gradient(180deg, #FFF7E4, #F0E2C2);
+    border: .2cqw solid #D6C194;
+    border-radius: .6cqw;
+    box-shadow:
+      inset 0 .12cqw 0 #FFFAF0,
+      0 .22cqw 0 rgba(110, 80, 40, .15);
+  }
+  .stat-chip b { font-weight: 400; font-size: 1.95cqw; color: #B0511F; }
+  .result-actions { margin-top: 1.8cqw; }
+
+  .gameover-panel {
+    width: 61cqw;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+    padding: 2.4cqw 4cqw 2.6cqw;
+    border: .4cqw solid #6E2A16;
+    border-radius: .7cqw;
+    background:
+      radial-gradient(ellipse at 50% 0%, rgba(255, 110, 60, .16), transparent 60%),
+      linear-gradient(180deg, #4D1910, #2C0C06);
+    box-shadow:
+      inset 0 0 0 .18cqw rgba(255, 150, 100, .16),
+      0 0 0 .2cqw #FF5A33,
+      0 0 3cqw .4cqw rgba(255, 60, 20, .35),
+      0 .7cqw 0 rgba(0, 0, 0, .4);
+    animation: panelIn .45s cubic-bezier(.2, .9, .3, 1.15) both;
+  }
+  .gameover-panel .spirit { width: 11cqw; }
+  .gameover-title {
+    margin: .8cqw 0 .7cqw;
+    font-weight: 400;
+    font-size: 3.9cqw;
+    letter-spacing: .2em;
+    color: #FFD568;
+    text-shadow:
+      0 .2cqw 0 #8A2A10,
+      0 0 2cqw rgba(255, 100, 40, .6);
+  }
+  .gameover-note {
+    max-width: 46cqw;
+    font-size: 1.55cqw;
+    line-height: 1.7;
+    color: #FFD9C2;
+  }
+  .gameover-panel .btn { margin-top: 1.7cqw; }
+
+  /* ==========================================================
+     动画
+     ========================================================== */
+  @keyframes floaty {
+    0%, 100% { transform: translateY(0); }
+    50%      { transform: translateY(-.7cqw); }
+  }
+  @keyframes gentleFloat {
+    0%, 100% { transform: translateY(0) rotate(-.5deg); }
+    50%      { transform: translateY(-.6cqw) rotate(.5deg); }
+  }
+  @keyframes bob {
+    0%, 100% { transform: translateY(0) rotate(-3deg); }
+    50%      { transform: translateY(-.8cqw) rotate(3deg); }
+  }
+
+  .last-ember { animation: lastEmber 1.6s ease-in-out infinite; }
+  @keyframes lastEmber {
+    0%, 100% { opacity: .9; }
+    50%      { opacity: .3; }
+  }
+
+  .smoke-wisp {
+    animation: wisp 2.8s ease-out infinite;
+    opacity: 0;
+    transform-box: fill-box;
+    transform-origin: center bottom;
+  }
+  .smoke-wisp.s2 { animation-delay: 1.1s; }
+  @keyframes wisp {
+    0%   { opacity: 0; transform: translateY(3px); }
+    35%  { opacity: .7; }
+    100% { opacity: 0; transform: translateY(-12px); }
+  }
+
+  /* ==========================================================
+     响应式 & 无障碍
+     ========================================================== */
+  /* 竖屏提示 */
+  @media (orientation: portrait) and (max-width: 900px) {
+    body::after {
+      content: "↻ 横屏体验更佳";
+      position: fixed;
+      left: 0; right: 0; bottom: 20px;
+      text-align: center;
+      font-family: var(--font-game);
+      font-size: 14px;
+      letter-spacing: .2em;
+      color: #B98B5A;
+      pointer-events: none;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after {
+      animation-duration: .001ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: .001ms !important;
+    }
+  }
+</style>
+</head>
+<body>
+
+<div class="stage is-intro" id="stage">
+
+  <!-- ================= 场景背景 ================= -->
+  <div class="scene" aria-hidden="true">
+    <div class="scene-bg"></div>
+    <div class="scene-vignette"></div>
+  </div>
+
+  <!-- ================= 外框 ================= -->
+  <div class="frame" aria-hidden="true">
+    <i class="corner tl"></i>
+    <i class="corner tr"></i>
+    <i class="corner bl"></i>
+    <i class="corner br"></i>
+  </div>
+
+  <!-- ================= 顶部状态栏 ================= -->
+  <header class="hud" aria-label="游戏状态">
+    <div class="hud-item" data-stat="lives">
+      <span class="hud-ico" aria-hidden="true">❤️</span>
+      <span class="hud-label">命数</span>
+      <span class="hud-val" id="hud-lives">3/3</span>
+    </div>
+    <div class="hud-item" data-stat="energy">
+      <span class="hud-ico" aria-hidden="true">💪</span>
+      <span class="hud-label">体力</span>
+      <span class="hud-val" id="hud-energy">100/100</span>
+    </div>
+    <div class="hud-item" data-stat="prestige">
+      <span class="hud-ico" id="hud-star" aria-hidden="true"></span>
+      <span class="hud-label">窑火余烬声望</span>
+      <span class="hud-val" id="hud-prestige">0</span>
+    </div>
+    <div class="hud-item" data-stat="beauty">
+      <span class="hud-ico" aria-hidden="true">🏮</span>
+      <span class="hud-label">精美度</span>
+      <span class="hud-val" id="hud-beauty">0</span>
+    </div>
+    <div class="hud-item" data-stat="taste">
+      <span class="hud-ico" aria-hidden="true">🍲</span>
+      <span class="hud-label">美味度</span>
+      <span class="hud-val" id="hud-taste">0</span>
+    </div>
+  </header>
+
+  <!-- ================= 关卡标题 ================= -->
+  <div class="level-banner" aria-hidden="true">
+    <h1><span>关卡一：</span><span class="en">Brand Awakening</span></h1>
+    <p>品牌觉醒</p>
+  </div>
+
+  <!-- ================= 开场 ================= -->
+  <section class="view active" id="view-intro">
+    <div class="intro-panel">
+      <div class="plaque">窑火之灵</div>
+      <div class="intro-body">
+        <div class="intro-art">
+          <div class="intro-spirit" id="intro-spirit"></div>
+          <div class="mini-flame" id="mini-flame"></div>
+        </div>
+        <div class="intro-copy">
+          <p>叮！检测到宿主已抵达创业起点。</p>
+          <p>现在发布第一关任务：<span class="en">Brand Awakening</span><span class="nowrap">（品牌觉醒）</span>。</p>
+          <p>首先，请明确你们的经营定位与核心理念。</p>
+        </div>
+      </div>
+      <div class="intro-actions">
+        <button class="btn" id="btn-start" type="button">开始任务</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= 答题 ================= -->
+  <section class="view" id="view-task">
+    <div class="task-panel">
+      <header class="task-head">
+        <h2 id="task-title">任务一：定位与品牌概念</h2>
+        <p id="task-subtitle">请明确你们的经营定位与核心理念</p>
+      </header>
+      <div class="task-body">
+        <div class="options" id="options"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= 结算 ================= -->
+  <section class="view" id="view-end">
+    <div class="result-panel">
+      <header class="result-head">★ 关卡结算 ★</header>
+      <div class="result-body">
+        <div class="spirit" id="end-spirit"></div>
+        <h2 class="result-title">第一关 · 完成</h2>
+        <p class="result-note">呼呼~第一关稳稳拿下！你们的「余温」，已经开始有温度啦。</p>
+        <div class="stats-row">
+          <div class="stat-chip"><span>✨ 声望</span><b id="end-prestige">0</b></div>
+          <div class="stat-chip"><span>🏮 精美度</span><b id="end-beauty">0</b></div>
+          <div class="stat-chip"><span>🍲 美味度</span><b id="end-taste">0</b></div>
+        </div>
+        <div class="result-actions">
+          <button class="btn wood" id="btn-replay" type="button">重新体验</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= Game Over ================= -->
+  <section class="view" id="view-gameover">
+    <div class="gameover-panel">
+      <div class="spirit" id="over-spirit"></div>
+      <h2 class="gameover-title">火 快 灭 了</h2>
+      <p class="gameover-note">唉，火都快灭啦……没关系，本灵帮你们把灰烬扫一扫，咱们从头再来！</p>
+      <button class="btn" id="btn-restart" type="button">重启系统</button>
+    </div>
+  </section>
+
+  <!-- ================= 失败反馈 ================= -->
+  <div class="overlay fail" id="overlay-fail" role="dialog" aria-modal="true" aria-labelledby="fail-title" aria-hidden="true">
+    <div class="fail-wrap">
+      <h2 class="fail-title" id="fail-title">失败</h2>
+      <div class="fail-panel">
+        <div class="fail-row">
+          <div class="warn-medal" id="warn-icon" aria-hidden="true"></div>
+          <div class="burnt" id="burnt-icon" aria-hidden="true"></div>
+          <p class="fail-text" id="fail-text"></p>
+        </div>
+        <div class="fail-chip">
+          <span aria-hidden="true">❤️</span><span>-1</span>
+        </div>
+      </div>
+    </div>
+    <button class="btn btn-reselect" id="btn-reselect" type="button">重新选择</button>
+  </div>
+
+  <!-- ================= 成功反馈 ================= -->
+  <div class="overlay success" id="overlay-success" role="dialog" aria-modal="true" aria-labelledby="success-title" aria-hidden="true">
+    <div class="success-panel">
+      <header class="success-head">
+        <span class="head-ico" id="head-spark" aria-hidden="true"></span>
+        <span>窑火之灵播报</span>
+        <span class="head-ico flame" id="head-flame" aria-hidden="true"></span>
+      </header>
+      <div class="success-body">
+        <div class="success-art">
+          <div class="spirit" id="success-spirit"></div>
+          <span class="sparkle s1" aria-hidden="true"></span>
+          <span class="sparkle s2" aria-hidden="true"></span>
+          <span class="sparkle s3" aria-hidden="true"></span>
+          <span class="sparkle s4" aria-hidden="true"></span>
+        </div>
+        <div class="success-copy">
+          <h2 class="perfect" id="success-title">完美</h2>
+          <svg class="squiggle" viewBox="0 0 120 8" preserveAspectRatio="none" aria-hidden="true">
+            <path d="M2 5 C10 1 18 1 26 5 S42 9 50 5 S66 1 74 5 S90 9 98 5 S114 1 118 5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/>
+          </svg>
+          <p class="success-line" id="success-line"></p>
+          <div class="reward" id="success-reward"></div>
+          <div class="success-actions">
+            <button class="btn gold" id="btn-confirm" type="button">确认</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<script>
+/* ==========================================================
+   关卡数据
+   ========================================================== */
+const TASKS = [
+  {
+    title: '任务一：定位与品牌概念',
+    subtitle: '请明确你们的经营定位与核心理念',
+    options: [
+      {
+        id: 'A',
+        icon: 'flame',
+        label: '去时间与反精致打卡',
+        desc: '定位：把时间还给相聚，把眼睛还给此刻的窑火慢食之地。',
+        correct: true,
+        reward: { key: 'prestige', label: '声望', amount: 30 }
+      },
+      {
+        id: 'B',
+        icon: 'camera',
+        label: '高颜值与强社交',
+        desc: '定位：打造极致场景美学，让每一次相聚都成为绝佳的出片时刻。',
+        correct: false,
+        warning: '检测到“精致打卡”倾向。要求“出片”违背了“把眼睛还给此刻”的初衷，客人的体验将被镜头绑架。'
+      },
+      {
+        id: 'C',
+        icon: 'bowl',
+        label: '高效率与高翻台',
+        desc: '定位：极致压缩出餐与用餐时间，以最快的翻台速度抓住客流高峰。',
+        correct: false,
+        warning: '检测到“计时约束”与“效率至上”倾向。用翻台率衡量体验，违背了「去时间」理念。'
+      }
+    ]
+  }
+];
+
+const SUCCESS_LINE = '完美！定位精准触及时代痛点。';
+
+/* ==========================================================
+   状态
+   ========================================================== */
+const S = {
+  lives: 3,
+  energy: 100,
+  prestige: 0,
+  beauty: 0,
+  taste: 0,
+  taskIndex: 0
+};
+
+const $ = (sel, root = document) => root.querySelector(sel);
+
+/* ==========================================================
+   像素画工具
+   ========================================================== */
+const PAL = {
+  spirit: {
+    R: '#B23A14', r: '#E8532A', o: '#F79437', y: '#FFD35C',
+    b: '#DFC08B', w: '#FFF4DC', s: '#EAD6AE', k: '#3A1F0E', p: '#F8A183', t: '#9BD3F0'
+  },
+  flame: {
+    R: '#A83812', r: '#E8532A', o: '#F79437', y: '#FFD35C'
+  }
+};
+
+function gridToSVG(grid, palette) {
+  const H = grid.length;
+  const W = Math.max(...grid.map(r => r.length));
+  let out = '';
+  for (let y = 0; y < H; y++) {
+    const row = grid[y];
+    let x = 0;
+    while (x < W) {
+      const ch = row[x] || '.';
+      const color = palette[ch];
+      if (!color) { x++; continue; }
+      let n = 1;
+      while (x + n < W && (row[x + n] || '.') === ch) n++;
+      out += `<rect x="${x}" y="${y}" width="${n}" height="1" fill="${color}"/>`;
+      x += n;
+    }
+  }
+  return `<svg viewBox="0 0 ${W} ${H}" shape-rendering="crispEdges" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" focusable="false">${out}</svg>`;
+}
+
+/* 由行定义生成像素掩码 */
+function maskFromRows(rows, W, H, offsetX = 0, offsetY = 0) {
+  const set = new Set();
+  rows.forEach(([y, x, w]) => {
+    for (let i = 0; i < w; i++) {
+      const xx = x + i + offsetX;
+      const yy = y + offsetY;
+      if (xx >= 0 && xx < W && yy >= 0 && yy < H) set.add(`${xx},${yy}`);
+    }
+  });
+  return set;
+}
+
+/* 给掩码描边：相邻且不在轮廓内的格子填色 */
+function outlineMask(grid, set, color, unionSet) {
+  const dirs = [[1, 0], [-1, 0], [0, 1], [0, -1]];
+  set.forEach(key => {
+    const [x, y] = key.split(',').map(Number);
+    dirs.forEach(([dx, dy]) => {
+      const nx = x + dx, ny = y + dy;
+      if (nx < 0 || ny < 0 || ny >= grid.length || nx >= grid[0].length) return;
+      if (!unionSet.has(`${nx},${ny}`)) grid[ny][nx] = color;
+    });
+  });
+}
+
+/* 窑火之灵：normal / happy / sad */
+function spiritGrid(mood = 'normal') {
+  const W = 30, H = 30;
+  const g = Array.from({ length: H }, () => Array(W).fill('.'));
+  const put = (x, y, c) => { if (g[y] && x >= 0 && x < W) g[y][x] = c; };
+
+  /* ——— 火焰轮廓掩码（带左右火舌）——— */
+  const flameRows = [
+    [0, 13, 2], [1, 12, 4], [2, 12, 4], [3, 11, 6], [4, 11, 6],
+    [5, 10, 8], [6, 10, 8], [7, 9, 10], [8, 9, 10], [9, 8, 12],
+    [10, 8, 12], [11, 7, 14], [12, 7, 14], [13, 7, 16]
+  ];
+  const leftLick = [[9, 6, 2], [10, 5, 3], [11, 5, 2], [12, 5, 2]];
+  const rightLick = [[10, 20, 2], [11, 21, 2], [12, 21, 2]];
+  const rightPeak = [[3, 17, 2], [4, 17, 2], [5, 17, 2], [6, 18, 1]];
+  const flame = maskFromRows([...flameRows, ...leftLick, ...rightLick, ...rightPeak], W, H);
+
+  /* ——— 身体轮廓掩码 ——— */
+  const bodyRows = [
+    [14, 8, 14], [15, 7, 16], [16, 6, 18], [17, 6, 18], [18, 6, 18],
+    [19, 6, 18], [20, 6, 18], [21, 6, 18], [22, 6, 18], [23, 6, 18],
+    [24, 7, 16], [25, 8, 14], [26, 10, 10], [27, 12, 6]
+  ];
+  const body = maskFromRows(bodyRows, W, H);
+
+  /* 手臂 */
+  if (mood === 'happy') {
+    maskFromRows([[19, 3, 2], [20, 3, 2], [20, 5, 1], [21, 5, 1]], W, H)
+      .forEach(k => body.add(k));
+    maskFromRows([[19, 25, 2], [20, 25, 2], [20, 24, 1], [21, 24, 1]], W, H)
+      .forEach(k => body.add(k));
+  } else if (mood === 'sad') {
+    maskFromRows([[25, 4, 2], [26, 4, 2]], W, H).forEach(k => body.add(k));
+    maskFromRows([[25, 24, 2], [26, 24, 2]], W, H).forEach(k => body.add(k));
+  } else {
+    maskFromRows([[23, 4, 2], [24, 4, 2]], W, H).forEach(k => body.add(k));
+    maskFromRows([[23, 24, 2], [24, 24, 2]], W, H).forEach(k => body.add(k));
+  }
+
+  /* 描边 */
+  const union = new Set([...flame, ...body]);
+  outlineMask(g, flame, 'R', union);
+  outlineMask(g, body, 'b', union);
+
+  /* 填色 */
+  flame.forEach(key => {
+    const [x, y] = key.split(',').map(Number);
+    put(x, y, 'r');
+  });
+  body.forEach(key => {
+    const [x, y] = key.split(',').map(Number);
+    put(x, y, 'w');
+  });
+
+  /* 内焰 */
+  const mid = maskFromRows([
+    [2, 13, 2], [3, 12, 4], [4, 11, 6], [5, 11, 6], [6, 10, 8],
+    [7, 10, 8], [8, 9, 10], [9, 9, 10], [10, 8, 12], [11, 8, 12],
+    [12, 8, 12], [13, 8, 12]
+  ], W, H);
+  mid.forEach(key => {
+    if (!flame.has(key)) return;
+    const [x, y] = key.split(',').map(Number);
+    put(x, y, 'o');
+  });
+
+  const core = maskFromRows([
+    [5, 12, 4], [6, 11, 6], [7, 11, 6], [8, 10, 8], [9, 10, 8],
+    [10, 9, 10], [11, 9, 10], [12, 9, 10], [13, 9, 10]
+  ], W, H);
+  core.forEach(key => {
+    if (!flame.has(key)) return;
+    const [x, y] = key.split(',').map(Number);
+    put(x, y, 'y');
+  });
+
+  /* 身体阴影 */
+  for (let y = 16; y <= 24; y++) {
+    put(22, y, 's');
+    put(23, y, 's');
+  }
+  put(12, 25, 's'); put(13, 25, 's'); put(14, 25, 's');
+  put(13, 26, 's'); put(14, 26, 's'); put(15, 26, 's');
+
+  /* ——— 表情 ——— */
+  const ink = 'k';
+  if (mood === 'happy') {
+    /* ^ ^ 闭眼 */
+    [[10, 20], [11, 19], [12, 20], [17, 20], [18, 19], [19, 20]].forEach(([x, y]) => put(x, y, ink));
+    /* 张嘴笑 */
+    for (let y = 22; y <= 24; y++) for (let x = 13; x <= 17; x++) put(x, y, ink);
+    put(15, 24, 'p'); put(16, 24, 'p');
+    put(8, 22, 'p'); put(9, 22, 'p'); put(21, 22, 'p'); put(22, 22, 'p');
+  } else if (mood === 'sad') {
+    for (let y = 19; y <= 20; y++) for (let x = 10; x <= 11; x++) put(x, y, ink);
+    for (let y = 19; y <= 20; y++) for (let x = 19; x <= 20; x++) put(x, y, ink);
+    put(9, 21, 't');
+    put(14, 24, ink); put(17, 24, ink); put(15, 23, ink); put(16, 23, ink);
+  } else {
+    for (let y = 19; y <= 20; y++) for (let x = 10; x <= 11; x++) put(x, y, ink);
+    for (let y = 19; y <= 20; y++) for (let x = 19; x <= 20; x++) put(x, y, ink);
+    put(14, 22, ink); put(17, 22, ink); put(15, 23, ink); put(16, 23, ink);
+    put(8, 22, 'p'); put(9, 22, 'p'); put(21, 22, 'p'); put(22, 22, 'p');
+  }
+
+  return gridToSVG(g, PAL.spirit);
+}
+
+/* 像素火苗图标：双火舌 + 凹口剪影 */
+function flameGrid() {
+  const W = 16, H = 16;
+  const g = Array.from({ length: H }, () => Array(W).fill('.'));
+  const put = (x, y, c) => { if (g[y] && x >= 0 && x < W) g[y][x] = c; };
+
+  const flame = maskFromRows([
+    [0, 7, 1],
+    [1, 7, 2],
+    [2, 6, 3],
+    [3, 6, 2], [3, 9, 2],
+    [4, 5, 3], [4, 9, 3],
+    [5, 5, 3], [5, 9, 3],
+    [6, 4, 8],
+    [7, 4, 9],
+    [8, 3, 10],
+    [9, 3, 11],
+    [10, 2, 12],
+    [11, 3, 11],
+    [12, 4, 9],
+    [13, 5, 7],
+    [14, 6, 4],
+    [15, 7, 2]
+  ], W, H);
+
+  outlineMask(g, flame, 'R', flame);
+  flame.forEach(key => {
+    const [x, y] = key.split(',').map(Number);
+    put(x, y, 'r');
+  });
+
+  const mid = maskFromRows([
+    [2, 7, 1],
+    [3, 6, 2],
+    [4, 6, 2], [4, 10, 1],
+    [5, 6, 2], [5, 10, 1],
+    [6, 5, 6],
+    [7, 5, 7],
+    [8, 4, 8],
+    [9, 4, 9],
+    [10, 3, 10],
+    [11, 4, 9],
+    [12, 5, 7],
+    [13, 6, 5],
+    [14, 7, 2]
+  ], W, H);
+  mid.forEach(key => {
+    if (!flame.has(key)) return;
+    const [x, y] = key.split(',').map(Number);
+    put(x, y, 'o');
+  });
+
+  const core = maskFromRows([
+    [8, 5, 6],
+    [9, 5, 7],
+    [10, 4, 8],
+    [11, 5, 7],
+    [12, 6, 5],
+    [13, 7, 3]
+  ], W, H);
+  core.forEach(key => {
+    if (!flame.has(key)) return;
+    const [x, y] = key.split(',').map(Number);
+    put(x, y, 'y');
+  });
+
+  return gridToSVG(g, PAL.flame);
+}
+
+/* 像素相机图标 */
+function cameraSVG() {
+  return `<svg viewBox="0 0 16 16" shape-rendering="crispEdges" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" focusable="false">
+    <rect x="2" y="3" width="8" height="3" fill="#3A2410"/>
+    <rect x="3" y="3" width="6" height="2" fill="#8A5A1F"/>
+    <rect x="1" y="5" width="14" height="9" fill="#3A2410"/>
+    <rect x="2" y="6" width="12" height="7" fill="#E3AE44"/>
+    <rect x="2" y="6" width="12" height="1" fill="#F7D783"/>
+    <rect x="4" y="7" width="8" height="5" fill="#3A2410"/>
+    <rect x="5" y="8" width="6" height="3" fill="#8A5A1F"/>
+    <rect x="6" y="8" width="2" height="1" fill="#FFF4DC"/>
+    <rect x="5" y="9" width="1" height="1" fill="#C08B2C"/>
+    <rect x="2" y="12" width="12" height="1" fill="#C08B2C"/>
+  </svg>`;
+}
+
+/* 像素馕碗图标 */
+function bowlSVG() {
+  return `<svg viewBox="0 0 16 16" shape-rendering="crispEdges" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" focusable="false">
+    <rect x="5" y="0" width="1" height="2" fill="#C9BFA6"/>
+    <rect x="4" y="1" width="1" height="2" fill="#C9BFA6"/>
+    <rect x="9" y="0" width="1" height="3" fill="#C9BFA6"/>
+    <rect x="10" y="1" width="1" height="2" fill="#C9BFA6"/>
+    <rect x="12" y="2" width="1" height="2" fill="#C9BFA6"/>
+    <rect x="2" y="4" width="12" height="2" fill="#F2A23A"/>
+    <rect x="3" y="4" width="3" height="1" fill="#FFD35C"/>
+    <rect x="8" y="5" width="3" height="1" fill="#FFD35C"/>
+    <rect x="12" y="4" width="1" height="1" fill="#FFD35C"/>
+    <rect x="2" y="6" width="12" height="1" fill="#5C3A1E"/>
+    <rect x="3" y="7" width="10" height="2" fill="#8A5A33"/>
+    <rect x="4" y="9" width="8" height="2" fill="#8A5A33"/>
+    <rect x="5" y="11" width="6" height="1" fill="#8A5A33"/>
+    <rect x="6" y="12" width="4" height="1" fill="#5C3A1E"/>
+    <rect x="4" y="7" width="1" height="2" fill="#A06A3D"/>
+  </svg>`;
+}
+
+/* 四芒星 */
+function sparkleSVG(color = '#FFD35C') {
+  return `<svg viewBox="0 0 16 16" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" focusable="false">
+    <path d="M8 0 L9.6 6.4 L16 8 L9.6 9.6 L8 16 L6.4 9.6 L0 8 L6.4 6.4 Z" fill="${color}"/>
+  </svg>`;
+}
+
+/* 警告三角 */
+function warningSVG() {
+  return `<svg viewBox="0 0 20 18" shape-rendering="crispEdges" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" focusable="false">
+    <path d="M10 1 L19 16 H1 Z" fill="#FF8A3D" stroke="#FFD08A" stroke-width="1.6" stroke-linejoin="round"/>
+    <rect x="9" y="6" width="2.2" height="5.4" rx=".6" fill="#3A1408"/>
+    <rect x="9" y="12.8" width="2.2" height="2.2" rx=".5" fill="#3A1408"/>
+  </svg>`;
+}
+
+/* 熄灭的火堆 */
+function burntFireSVG() {
+  return `<svg viewBox="0 0 44 44" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" focusable="false">
+    <g stroke="#C9C6B8" stroke-width="3.6" stroke-linecap="round" fill="none" opacity=".8">
+      <path class="smoke-wisp" d="M21 16 C25 10 19 7 22 1"/>
+      <path class="smoke-wisp s2" d="M29 18 C32 12 27 9 30 3"/>
+    </g>
+    <ellipse cx="22" cy="37" rx="18" ry="5.5" fill="#4A4136" opacity=".9"/>
+    <rect x="7" y="30" width="30" height="7" rx="3.5" fill="#5C4936" stroke="#2E251C" stroke-width="2" transform="rotate(-10 22 33)"/>
+    <rect x="8" y="32" width="28" height="6" rx="3" fill="#6B5842" stroke="#2E251C" stroke-width="2" transform="rotate(9 23 35)"/>
+    <circle cx="21" cy="30" r="4.6" fill="#FF6A2A" opacity=".25"/>
+    <circle class="last-ember" cx="21" cy="30" r="2.4" fill="#E8532A"/>
+  </svg>`;
+}
+
+function iconFor(name) {
+  if (name === 'camera') return cameraSVG();
+  if (name === 'bowl') return bowlSVG();
+  return flameGrid();
+}
+
+/* ==========================================================
+   DOM 引用
+   ========================================================== */
+const stage = $('#stage');
+const overlays = {
+  fail: $('#overlay-fail'),
+  success: $('#overlay-success')
+};
+const views = {
+  intro: $('#view-intro'),
+  task: $('#view-task'),
+  end: $('#view-end'),
+  gameover: $('#view-gameover')
+};
+const hud = {
+  lives: $('#hud-lives'),
+  energy: $('#hud-energy'),
+  prestige: $('#hud-prestige'),
+  beauty: $('#hud-beauty'),
+  taste: $('#hud-taste')
+};
+
+/* ==========================================================
+   初始化装饰
+   ========================================================== */
+$('#hud-star').innerHTML = sparkleSVG('#FFD77A');
+$('#intro-spirit').innerHTML = spiritGrid('normal');
+$('#mini-flame').innerHTML = flameGrid();
+$('#success-spirit').innerHTML = spiritGrid('happy');
+$('#end-spirit').innerHTML = spiritGrid('happy');
+$('#over-spirit').innerHTML = spiritGrid('sad');
+$('#head-spark').innerHTML = sparkleSVG('#FFE6AD');
+$('#head-flame').innerHTML = flameGrid();
+$('#warn-icon').innerHTML = warningSVG();
+$('#burnt-icon').innerHTML = burntFireSVG();
+document.querySelectorAll('.sparkle').forEach(el => {
+  el.innerHTML = sparkleSVG('#FFC93E');
+});
+
+/* ==========================================================
+   状态栏
+   ========================================================== */
+function updateHUD(changed) {
+  hud.lives.textContent = `${S.lives}/3`;
+  hud.energy.textContent = `${S.energy}/100`;
+  hud.prestige.textContent = S.prestige;
+  hud.beauty.textContent = S.beauty;
+  hud.taste.textContent = S.taste;
+
+  if (changed) {
+    const item = document.querySelector(`.hud-item[data-stat="${changed}"]`);
+    if (item) {
+      item.classList.remove('pulse');
+      void item.offsetWidth;
+      item.classList.add('pulse');
+    }
+  }
+}
+
+/* ==========================================================
+   视图切换
+   ========================================================== */
+function setView(name) {
+  Object.entries(views).forEach(([key, el]) => {
+    el.classList.toggle('active', key === name);
+  });
+  stage.classList.toggle('is-intro', name === 'intro');
+}
+
+function openOverlay(name) {
+  const el = overlays[name];
+  el.classList.add('open');
+  el.setAttribute('aria-hidden', 'false');
+  stage.classList.add('is-overlay');
+  Object.values(views).forEach(v => { v.inert = true; });
+  requestAnimationFrame(() => {
+    const target = name === 'fail' ? $('#btn-reselect') : $('#btn-confirm');
+    target.focus({ preventScroll: true });
+  });
+}
+
+function closeOverlay(name) {
+  const el = overlays[name];
+  el.classList.remove('open');
+  el.setAttribute('aria-hidden', 'true');
+  stage.classList.remove('is-overlay');
+  Object.values(views).forEach(v => { v.inert = false; });
+}
+
+function closeAllOverlays() {
+  Object.keys(overlays).forEach(closeOverlay);
+}
+
+/* ==========================================================
+   任务渲染
+   ========================================================== */
+function renderTask() {
+  const t = TASKS[S.taskIndex];
+  $('#task-title').textContent = t.title;
+  $('#task-subtitle').textContent = t.subtitle;
+
+  const box = $('#options');
+  box.innerHTML = '';
+
+  t.options.forEach(opt => {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'option';
+    btn.setAttribute('aria-label', `${opt.id}. ${opt.label}。${opt.desc}`);
+    btn.innerHTML = `
+      <span class="opt-icon" aria-hidden="true">${iconFor(opt.icon)}</span>
+      <span class="opt-body">
+        <span class="opt-label"><b>${opt.id}.</b>${opt.label}</span>
+        <span class="opt-desc">${opt.desc}</span>
+      </span>
+      <span class="flame-badge" aria-hidden="true">${flameGrid()}</span>`;
+    btn.addEventListener('click', () => choose(opt));
+    box.appendChild(btn);
+  });
+}
+
+function focusFirstOption() {
+  const first = $('#options .option');
+  if (first) first.focus({ preventScroll: true });
+}
+
+/* ==========================================================
+   核心流程
+   ========================================================== */
+function startGame() {
+  closeAllOverlays();
+  setView('task');
+  renderTask();
+  requestAnimationFrame(focusFirstOption);
+}
+
+function choose(opt) {
+  if (opt.correct) {
+    S[opt.reward.key] += opt.reward.amount;
+    updateHUD(opt.reward.key);
+    showSuccess(opt);
+  } else {
+    S.lives = Math.max(0, S.lives - 1);
+    updateHUD('lives');
+    showFail(opt);
+  }
+}
+
+function showSuccess(opt) {
+  $('#success-line').textContent = SUCCESS_LINE;
+  $('#success-reward').innerHTML = `${sparkleSVG('#F2A02A')}<span>+${opt.reward.amount}</span>`;
+  openOverlay('success');
+}
+
+function showFail(opt) {
+  $('#fail-text').textContent = opt.warning;
+  openOverlay('fail');
+}
+
+function confirmSuccess() {
+  closeOverlay('success');
+  if (S.taskIndex + 1 < TASKS.length) {
+    S.taskIndex++;
+    setView('task');
+    renderTask();
+    requestAnimationFrame(focusFirstOption);
+  } else {
+    $('#end-prestige').textContent = S.prestige;
+    $('#end-beauty').textContent = S.beauty;
+    $('#end-taste').textContent = S.taste;
+    setView('end');
+  }
+}
+
+function reselect() {
+  closeOverlay('fail');
+  if (S.lives <= 0) {
+    setView('gameover');
+  } else {
+    setView('task');
+    requestAnimationFrame(focusFirstOption);
+  }
+}
+
+function restartSystem() {
+  S.lives = 3;
+  updateHUD('lives');
+  setView('task');
+  renderTask();
+  requestAnimationFrame(focusFirstOption);
+}
+
+function replay() {
+  Object.assign(S, { lives: 3, energy: 100, prestige: 0, beauty: 0, taste: 0, taskIndex: 0 });
+  closeAllOverlays();
+  updateHUD();
+  setView('intro');
+}
+
+/* ==========================================================
+   事件绑定
+   ========================================================== */
+$('#btn-start').addEventListener('click', startGame);
+$('#btn-reselect').addEventListener('click', reselect);
+$('#btn-confirm').addEventListener('click', confirmSuccess);
+$('#btn-restart').addEventListener('click', restartSystem);
+$('#btn-replay').addEventListener('click', replay);
+
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape' && overlays.fail.classList.contains('open')) {
+    reselect();
+  }
+});
+
+/* ==========================================================
+   初始化
+   ========================================================== */
+renderTask();
+updateHUD();
+</script>
+</body>
+</html>
